@@ -191,6 +191,7 @@ button { font: inherit; color: inherit; }
 .principle .said { margin: 16px 0 0; font-size: 14px; line-height: 20px; color: var(--muted); }
 .principle .said q { color: var(--text); }
 .principle .from { margin: 16px 0 0; font-size: 13px; line-height: 20px; color: var(--muted); }
+.principle .seen { margin: 4px 0 0; font-size: 13px; line-height: 20px; color: var(--muted); }
 
 /* Results */
 .score { font-size: 80px; line-height: 80px; font-weight: 600; letter-spacing: -0.04em; margin: 0; }

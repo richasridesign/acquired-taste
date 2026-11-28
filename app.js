@@ -1,10 +1,23 @@
 import { PAIRS } from './pairs.js';
+import { MORE } from './pairs-more.js';
 import { drawMarks } from './marks.js';
 
 const STORE_KEY = 'acquired-taste:v1';
 const PER_DAY = 10;
-const PATTERN = ['Easy', 'Medium', 'Easy', 'Medium', 'Hard', 'Easy', 'Medium', 'Easy', 'Medium', 'Hard'];
-const BY_ID = Object.fromEntries(PAIRS.map((p) => [p.id, p]));
+// Daily mix: 3 Easy, 4 Medium, 3 Hard, in this order.
+const PATTERN = ['Easy', 'Medium', 'Easy', 'Medium', 'Hard', 'Easy', 'Medium', 'Hard', 'Medium', 'Hard'];
+
+// Every principle has its first pair in pairs.js; more pairs of the same principle live in pairs-more.js
+// and borrow the principle's text (name, rule, why, from, snob) through `of`.
+const BASE = Object.fromEntries(PAIRS.map((p) => [p.id, p]));
+const ALL = [
+  ...PAIRS.map((p) => ({ ...p, principle: p.id })),
+  ...MORE.map((v) => {
+    const b = BASE[v.of];
+    return { n: b.n, group: b.group, name: b.name, rule: b.rule, why: b.why, from: b.from, snob: b.snob, ...v, principle: v.of };
+  }),
+];
+const BY_ID = Object.fromEntries(ALL.map((p) => [p.id, p]));
 
 const SNIPPET_BASE = `
   :host { all: initial; }
@@ -42,19 +55,83 @@ function shuffle(arr, rng) {
   return a;
 }
 
-// Same 10 for everyone on a given date: 4 Easy, 4 Medium, 2 Hard, one pair per principle.
-function makeDay(key) {
-  const rng = rngFor('acquired-taste/' + key);
+// Same 10 for everyone on a given date. The whole pool is shuffled into a cycle of days and no pair
+// comes back until the cycle ends. A day never has two pairs of one principle, and tries to avoid
+// the principles of the day before. The seed includes the pool size, so adding pairs starts a new shuffle.
+const EPOCH = Date.UTC(2026, 10, 29);
+const cycles = new Map();
+
+function dayIndex(key) {
+  const [y, m, d] = key.split('-').map(Number);
+  return Math.round((Date.UTC(y, m - 1, d) - EPOCH) / 864e5);
+}
+
+function take(arr, ok) {
+  const i = arr.findIndex(ok);
+  return i < 0 ? null : arr.splice(i, 1)[0];
+}
+
+function cycleDays(c) {
+  if (cycles.has(c)) return cycles.get(c);
+  // Pairs from the second half of the last cycle go to the back of this one, so nothing returns within days.
+  const late = new Set();
+  if (c > 0) {
+    const last = cycleDays(c - 1);
+    last.slice(Math.ceil(last.length / 2)).flat().forEach((id) => late.add(id));
+  }
+  const rng = rngFor(`acquired-taste/cycle/${ALL.length}/${c}`);
   const pools = { Easy: [], Medium: [], Hard: [] };
-  shuffle(PAIRS, rng).forEach((p) => pools[p.level].push(p.id));
-  const used = new Set();
-  const rest = () => shuffle(PAIRS.map((p) => p.id).filter((id) => !used.has(id)), rng);
-  const ids = PATTERN.map((lvl) => {
-    const id = pools[lvl].find((x) => !used.has(x)) || rest()[0];
-    used.add(id);
-    return id;
-  }).filter(Boolean);
+  const mixed = shuffle(ALL, rng);
+  [...mixed.filter((p) => !late.has(p.id)), ...mixed.filter((p) => late.has(p.id))].forEach((p) => pools[p.level].push(p));
+  const n = cycleLength();
+  const days = [];
+  let prev = new Set();
+  for (let k = 0; k < n; k++) {
+    const used = new Set(), ids = [];
+    const fresh = (p) => !used.has(p.principle) && !prev.has(p.principle);
+    const notToday = (p) => !used.has(p.principle);
+    for (const lvl of PATTERN) {
+      const others = Object.values(pools).filter((a) => a !== pools[lvl]).sort((a, b) => b.length - a.length);
+      const p = take(pools[lvl], fresh)
+        || others.reduce((f, a) => f || take(a, fresh), null)
+        || take(pools[lvl], notToday)
+        || others.reduce((f, a) => f || take(a, notToday), null)
+        || take(pools[lvl], () => true)
+        || others.reduce((f, a) => f || take(a, () => true), null);
+      // (the last two lines only run if every remaining pair shares a principle with today's)
+      if (p) { ids.push(p.id); used.add(p.principle); }
+    }
+    days.push(ids);
+    prev = used;
+  }
+  cycles.set(c, days);
+  return days;
+}
+
+// About 10% of the pool sits out each cycle, which leaves room to keep principles apart.
+function cycleLength() { return Math.max(1, Math.floor((ALL.length * 0.9) / PER_DAY)); }
+
+function makeDay(key) {
+  const i = dayIndex(key), len = cycleLength();
+  const c = Math.floor(i / len);
+  const ids = cycleDays(c)[i - c * len];
+  const rng = rngFor('acquired-taste/' + key);
   return { ids, betterA: ids.map(() => rng() < 0.5), answers: [] };
+}
+
+// How often this principle came up before this answer, and how many of those were right.
+function seenBefore(principle, key, idx) {
+  let n = 0, r = 0;
+  for (const k of Object.keys(store.days).sort()) {
+    if (k > key) break;
+    const d = store.days[k];
+    d.answers.forEach((a, i) => {
+      if (k === key && i >= idx) return;
+      if (BY_ID[d.ids[i]]?.principle !== principle) return;
+      n++; if (a.correct) r++;
+    });
+  }
+  return { n, r };
 }
 
 function getDay(key = todayKey()) {
@@ -194,11 +271,20 @@ function revealBody(d, idx, mode) {
         <p class="why">${esc(p.why)}</p>
       </div>
       <div>
-        <p class="snob">${esc(p.snob)}</p>
+        <p class="snob">${esc(p.note || p.snob)}</p>
         ${said}
         <p class="from">From: ${esc(p.from)}</p>
+        ${seenLine(p, d, idx)}
       </div>
     </section>`;
+}
+
+function seenLine(p, d, idx) {
+  const key = Object.keys(store.days).find((k) => store.days[k] === d);
+  if (!key) return '';
+  const { n, r } = seenBefore(p.principle, key, idx);
+  if (!n) return '';
+  return `<p class="seen">You've met this principle ${n === 1 ? 'once' : n + ' times'} before · ${r} right</p>`;
 }
 
 function screenReveal() {
