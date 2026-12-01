@@ -232,6 +232,7 @@ function sideHtml(letter, { tags = '', pickable = false, selected = false } = {}
       ${pickable ? `role="button" tabindex="0" aria-pressed="${selected}" aria-label="Version ${letter}" data-act="pick"` : `aria-label="Version ${letter}"`}>
       <div class="host"></div><div class="marks" aria-hidden="true"></div>
     </div>
+    <p class="pan-hint">Scroll sideways to see the full width</p>
   </div>`;
 }
 
@@ -355,6 +356,8 @@ function mountFrames(d, idx, withMarks) {
   layoutFrames();
 }
 
+const FIT_FLOOR = 0.6, MIN_SCALE = 0.75;
+
 function layoutFrames() {
   app.querySelectorAll('.frame').forEach((frame) => {
     const root = frame._root, p = frame._pair;
@@ -364,7 +367,13 @@ function layoutFrames() {
     const cs = getComputedStyle(frame);
     const avail = frame.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
     const w = p.w || 400;
-    const s = Math.min(1, avail / w);
+    // Fit when the snippet stays readable; otherwise keep it at MIN_SCALE and let it pan sideways.
+    const fit = Math.min(1, avail / w);
+    const s = fit >= FIT_FLOOR ? fit : MIN_SCALE;
+    const pan = w * s > avail + 1;
+    frame.classList.toggle('pan', pan);
+    frame.parentElement.classList.toggle('panning', pan);
+    if (!pan) frame.scrollLeft = 0;
     snip.style.width = w + 'px';
     snip.style.transformOrigin = '0 0';
     snip.style.transform = `scale(${s})`;

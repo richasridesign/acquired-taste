@@ -135,6 +135,11 @@ button { font: inherit; color: inherit; }
 .frame.selected, .frame.selected:hover { border-color: var(--ink); }
 .frame.gray .host { filter: grayscale(1); }
 .host { position: relative; flex: none; }
+/* Wide snippets keep a readable scale and scroll sideways instead of shrinking */
+.frame.pan { justify-content: flex-start; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.frame.pan::-webkit-scrollbar { display: none; }
+.pan-hint { display: none; margin: 0; font-size: 12px; line-height: 16px; color: var(--muted); }
+.panning .pan-hint { display: block; }
 .marks { position: absolute; inset: 0; pointer-events: none; }
 
 /* Marks: drawn on top of the snippets, crit style */
