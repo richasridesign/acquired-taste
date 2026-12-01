@@ -249,6 +249,8 @@ button { font: inherit; color: inherit; }
     background: var(--bg); border-top: 1px solid var(--line); z-index: 5;
   }
   .bottom-bar.sticky .btn-primary { flex: 1; }
+  .has-badge .bottom-bar.sticky { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .has-badge .screen { padding-bottom: 196px; }
   .score { font-size: 64px; line-height: 64px; }
   .results-list button { grid-template-columns: 32px 1fr auto; }
   .results-list .grp { display: none; }

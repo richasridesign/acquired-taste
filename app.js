@@ -550,3 +550,12 @@ window.addEventListener('resize', () => { cancelAnimationFrame(raf); raf = reque
 
 render();
 document.fonts?.ready.then(() => layoutFrames());
+
+// Netlify injects a "Powered by Netlify" badge (bottom right, about 64px tall) on Free plan projects.
+// On phones it sits on top of the sticky button bar, so lift the bar while the badge is showing.
+function syncBadge() {
+  const f = document.getElementById('nl-badge-frame');
+  document.documentElement.classList.toggle('has-badge', !!(f && f.offsetHeight));
+}
+new MutationObserver(syncBadge).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'hidden'] });
+syncBadge();
