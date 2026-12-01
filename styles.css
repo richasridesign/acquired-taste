@@ -114,6 +114,7 @@ button { font: inherit; color: inherit; }
 .prompt h1 { font-size: 28px; line-height: 36px; letter-spacing: -0.02em; font-weight: 600; margin: 0; }
 .prompt p { margin: 0; color: var(--muted); }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 24px; align-items: stretch; }
+.pair.wide { grid-template-columns: 1fr; }
 .side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .side-head { display: flex; align-items: center; gap: 8px; height: 24px; }
 .side-letter { font-family: var(--mono); font-size: 13px; color: var(--muted); }
@@ -135,11 +136,7 @@ button { font: inherit; color: inherit; }
 .frame.selected, .frame.selected:hover { border-color: var(--ink); }
 .frame.gray .host { filter: grayscale(1); }
 .host { position: relative; flex: none; }
-/* Wide snippets keep a readable scale and scroll sideways instead of shrinking */
-.frame.pan { justify-content: flex-start; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
-.frame.pan::-webkit-scrollbar { display: none; }
-.pan-hint { display: none; margin: 0; font-size: 12px; line-height: 16px; color: var(--muted); }
-.panning .pan-hint { display: block; }
+
 .marks { position: absolute; inset: 0; pointer-events: none; }
 
 /* Marks: drawn on top of the snippets, crit style */

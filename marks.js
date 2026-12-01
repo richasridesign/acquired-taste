@@ -9,8 +9,7 @@ export function drawMarks(frame, specs) {
   if (!root || !specs.length) return;
   const scale = parseFloat(frame.dataset.scale || '1');
   const fr = frame.getBoundingClientRect();
-  const sx = frame.scrollLeft;
-  const rel = (r) => ({ l: r.left - fr.left + sx, t: r.top - fr.top, r: r.right - fr.left + sx, b: r.bottom - fr.top, w: r.width, h: r.height });
+  const rel = (r) => ({ l: r.left - fr.left, t: r.top - fr.top, r: r.right - fr.left, b: r.bottom - fr.top, w: r.width, h: r.height });
   const q = (sel) => root.querySelector(sel);
   const qa = (sel) => [...root.querySelectorAll(sel)];
   const px = (v) => Math.round(v / scale);

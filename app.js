@@ -135,11 +135,32 @@ function seenBefore(principle, key, idx) {
 }
 
 function getDay(key = todayKey()) {
-  const d = store.days[key];
-  if (d && d.ids.every((id) => BY_ID[id])) return d;
-  store.days[key] = makeDay(key);
-  save();
-  return store.days[key];
+  let d = store.days[key];
+  const fresh = !(d && d.ids.every((id) => BY_ID[id]));
+  if (fresh) d = store.days[key] = makeDay(key);
+  if (fitPhone(d, key) || fresh) save();
+  return d;
+}
+
+// Wide pairs (a page on a big monitor) only make their point at desktop width. On a phone both
+// versions would wrap to the same short lines, so swap any unanswered wide pair for another pair
+// of the same level whose principle is not already in today's set.
+const WIDE = 600;
+const isWide = (p) => (p.w || 400) > WIDE;
+const isPhone = () => window.matchMedia('(max-width: 720px)').matches;
+function fitPhone(d, key) {
+  if (!isPhone()) return false;
+  let changed = false;
+  const rng = rngFor('acquired-taste/phone/' + key);
+  d.ids.forEach((id, i) => {
+    if (i < d.answers.length || !isWide(BY_ID[id])) return;
+    const taken = new Set(d.ids.map((x) => BY_ID[x].principle));
+    const ok = (p) => !isWide(p) && !d.ids.includes(p.id) && !taken.has(p.principle);
+    const pool = shuffle(ALL, rng);
+    const alt = pool.find((p) => ok(p) && p.level === BY_ID[id].level) || pool.find(ok);
+    if (alt) { d.ids[i] = alt.id; changed = true; }
+  });
+  return changed;
 }
 
 const isDone = (d) => d && d.answers.length >= d.ids.length;
@@ -232,7 +253,6 @@ function sideHtml(letter, { tags = '', pickable = false, selected = false } = {}
       ${pickable ? `role="button" tabindex="0" aria-pressed="${selected}" aria-label="Version ${letter}" data-act="pick"` : `aria-label="Version ${letter}"`}>
       <div class="host"></div><div class="marks" aria-hidden="true"></div>
     </div>
-    <p class="pan-hint">Scroll sideways to see the full width</p>
   </div>`;
 }
 
@@ -243,7 +263,7 @@ function screenPair() {
   return `${topbar(`<div class="progress"><span>${i + 1} of ${total}</span><span class="progress-bar" aria-hidden="true"><i style="width:${(i / total) * 100}%"></i></span><button class="icon-btn" data-act="home" aria-label="Close and save progress">${ICON_X}</button></div>`)}
   <main class="wrap screen">
     <div class="prompt"><h1>Which one has better taste?</h1><p>${esc(p.context)}</p></div>
-    <div class="pair">${sideHtml('A', { pickable: true })}${sideHtml('B', { pickable: true })}</div>
+    <div class="pair${isWide(p) ? ' wide' : ''}">${sideHtml('A', { pickable: true })}${sideHtml('B', { pickable: true })}</div>
     <div class="reason" hidden>
       <label for="why">Why? One line.</label>
       <input id="why" type="text" maxlength="140" autocomplete="off" placeholder="e.g. the label is closer to its own field">
@@ -259,7 +279,7 @@ function revealBody(d, idx, mode) {
   const tagsFor = (L) => (L === betterLetter ? '<span class="tag tag-better">Better</span>' : '') + (L === a.pick ? '<span class="tag tag-pick">Your pick</span>' : '');
   const said = a.reason ? `<p class="said">You said: <q>${esc(a.reason)}</q></p>` : '';
   return `
-    <div class="pair${ui.showMarks ? '' : ' hide-marks'}">${sideHtml('A', { tags: tagsFor('A') })}${sideHtml('B', { tags: tagsFor('B') })}</div>
+    <div class="pair${isWide(p) ? ' wide' : ''}${ui.showMarks ? '' : ' hide-marks'}">${sideHtml('A', { tags: tagsFor('A') })}${sideHtml('B', { tags: tagsFor('B') })}</div>
     <div class="controls">
       <label class="switch"><input type="checkbox" data-act="marks" ${ui.showMarks ? 'checked' : ''}><span class="track"></span>Show marks</label>
       ${p.grayscale ? `<label class="switch"><input type="checkbox" data-act="gray" ${ui.gray ? 'checked' : ''}><span class="track"></span>View in grayscale</label>` : ''}
@@ -356,8 +376,6 @@ function mountFrames(d, idx, withMarks) {
   layoutFrames();
 }
 
-const FIT_FLOOR = 0.6, MIN_SCALE = 0.75;
-
 function layoutFrames() {
   app.querySelectorAll('.frame').forEach((frame) => {
     const root = frame._root, p = frame._pair;
@@ -367,13 +385,7 @@ function layoutFrames() {
     const cs = getComputedStyle(frame);
     const avail = frame.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
     const w = p.w || 400;
-    // Fit when the snippet stays readable; otherwise keep it at MIN_SCALE and let it pan sideways.
-    const fit = Math.min(1, avail / w);
-    const s = fit >= FIT_FLOOR ? fit : MIN_SCALE;
-    const pan = w * s > avail + 1;
-    frame.classList.toggle('pan', pan);
-    frame.parentElement.classList.toggle('panning', pan);
-    if (!pan) frame.scrollLeft = 0;
+    const s = Math.min(1, avail / w);
     snip.style.width = w + 'px';
     snip.style.transformOrigin = '0 0';
     snip.style.transform = `scale(${s})`;
